@@ -1,4 +1,9 @@
 from __future__ import annotations
+from tcm_utils.cvd_check import (
+    simulate_cvd_on_file,
+    set_cvd_friendly_colors,
+)
+from tcm_utils.file_dialogs import pick_file, find_repo_root
 
 import sys
 from pathlib import Path
@@ -12,12 +17,6 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
-
-from tcm_utils.file_dialogs import ask_open_file, find_repo_root
-from tcm_utils.cvd_check import (
-    simulate_cvd_on_file,
-    set_cvd_friendly_colors,
-)
 
 
 def plot_color_cycle(output_path: Path, title: str = "Colors in the property cycle") -> None:
@@ -53,10 +52,11 @@ if __name__ == "__main__":
     repo_root = find_repo_root(REPO_ROOT)
     output_dir = repo_root / "examples" / "cvd_demo_outputs"
 
-    selected = ask_open_file(
+    selected = pick_file(
         key="cvd_source_image",
         title="Select image for CVD simulation",
-        filetypes=(("Image files", "*.png *.jpg *.jpeg *.tif *.tiff"), ("All files", "*.*")),
+        filetypes=(("Image files", "*.png *.jpg *.jpeg *.tif *.tiff"),
+                   ("All files", "*.*")),
         default_dir=repo_root,
         start=repo_root,
     )
@@ -78,14 +78,17 @@ if __name__ == "__main__":
         print(f"Saved: {monochrome_image}")
 
         color_cycle_image = output_dir / "color_cycle.png"
-        plot_color_cycle(color_cycle_image, title="Colors in the default property cycle")
+        plot_color_cycle(color_cycle_image,
+                         title="Colors in the default property cycle")
 
         adjusted_image = output_dir / "color_cycles" / "removed_colors.png"
         set_cvd_friendly_colors(do_print=True)
-        plot_color_cycle(adjusted_image, title="Colors in the adjusted property cycle")
+        plot_color_cycle(
+            adjusted_image, title="Colors in the adjusted property cycle")
 
         adjusted_image2 = output_dir / "color_cycles" / "tableau-colorblind10.png"
         set_cvd_friendly_colors(style="tableau-colorblind10", do_print=True)
-        plot_color_cycle(adjusted_image2, title="Colors in the tableau_colorblind10 property cycle")
+        plot_color_cycle(
+            adjusted_image2, title="Colors in the tableau_colorblind10 property cycle")
 
         set_cvd_friendly_colors(do_reset=True, do_print=True)

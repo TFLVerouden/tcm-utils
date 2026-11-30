@@ -130,7 +130,30 @@ def _remember_last_dir(
     _save_config(config_path, config)
 
 
+# ask_open_file is an alias for prompt_file_dialog, for backwards compatibility
 def ask_open_file(
+    key: str,
+    title: str,
+    filetypes: tuple[tuple[str, str], ...] | list[tuple[str, str]] = (
+        ("All files", "*.*"),),
+    default_dir: Path | None = None,
+    start: Path | None = None,
+) -> Path | None:
+    """Ask the user to select a file.
+
+    This is an alias for :func:`prompt_file_dialog`, which is the preferred
+    name for new code.
+    """
+    return pick_file(
+        key=key,
+        title=title,
+        filetypes=filetypes,
+        default_dir=default_dir,
+        start=start,
+    )
+
+
+def pick_file(
     key: str,
     title: str,
     filetypes: tuple[tuple[str, str], ...] | list[tuple[str, str]] = (
@@ -191,7 +214,7 @@ def ask_open_file(
     print(title, end=" ")
     print("(use Alt+Tab if window was accidentally unfocussed)")
     path = filedialog.askopenfilename(title=title, initialdir=str(initial_dir),
-                                      filetypes=(("All files", "*.*"),))
+                                      filetypes=filetypes)
     root.destroy()
     if not path:
         return None
@@ -234,7 +257,50 @@ def ask_directory(
 ) -> Path | list[Path]:
     """Ask the user to select a directory.
 
-    Works like :func:`ask_open_file`, but uses a directory picker and remembers
+    This is an alias for :func:`open_folder_picker`, which is the preferred
+    name for new code.
+    """
+    return pick_folder(
+        key=key,
+        title=title,
+        default_dir=default_dir,
+        start=start,
+        multiple=multiple,
+    )
+
+
+@overload
+def pick_folder(
+    key: str | None,
+    title: str = "Select directory",
+    default_dir: Path | None = None,
+    start: Path | None = None,
+    multiple: Literal[False] = False,
+) -> Path:
+    ...
+
+
+@overload
+def pick_folder(
+    key: str | None,
+    title: str = "Select directory",
+    default_dir: Path | None = None,
+    start: Path | None = None,
+    multiple: Literal[True] = True,
+) -> list[Path]:
+    ...
+
+
+def pick_folder(
+    key: str | None,
+    title: str = "Select directory",
+    default_dir: Path | None = None,
+    start: Path | None = None,
+    multiple: bool = False,
+) -> Path | list[Path]:
+    """Ask the user to select a directory.
+
+    Works like :func:`open_file_picker`, but uses a directory picker and remembers
     the last used directory per ``key``. Pass ``None`` to disable remembering
     and always start in ``default_dir`` (or the repository root).
 
@@ -357,7 +423,7 @@ def ensure_directory_path(
         if normalized:
             return Path(normalized).expanduser()
 
-    return ask_directory(
+    return pick_folder(
         key=key,
         title=title,
         default_dir=default_dir,

@@ -8,7 +8,7 @@ import numpy as np
 import cv2 as cv
 import matplotlib.pyplot as plt
 
-from tcm_utils.file_dialogs import ask_directory, ask_open_file, find_repo_root
+from tcm_utils.file_dialogs import pick_folder, pick_file, find_repo_root
 from tcm_utils.time_utils import timestamp_str, timestamp_from_file
 from tcm_utils.io_utils import (
     auto_brightness,
@@ -429,7 +429,7 @@ def run_calibration(
     if input_path is not None:
         data_file: Path | None = Path(input_path).expanduser().resolve()
     else:
-        data_file = ask_open_file(
+        data_file = pick_file(
             key="camera_calibration",
             title="Select calibration image",
             filetypes=[
@@ -622,7 +622,7 @@ def run_calibration(
     save_metadata_json(metadata, metadata_path)
 
     if output_dir is None:
-        final_output_folder = ask_directory(
+        final_output_folder = pick_folder(
             key="camera_calibration_output",
             title="Select calibration output directory",
             default_dir=repo_root,

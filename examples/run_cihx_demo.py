@@ -6,7 +6,7 @@ This script demonstrates the JSON-based metadata export system
 and tests the updated read_cihx module.
 """
 from __future__ import annotations
-from tcm_utils.file_dialogs import ask_open_file, find_repo_root
+from tcm_utils.file_dialogs import pick_file, find_repo_root
 from tcm_utils.read_cihx import extract_cihx_metadata, load_cihx_metadata
 
 import sys
@@ -36,7 +36,7 @@ examples_dir = repo_root / "examples" / "read_cihx_outputs"
 print(f"\nLooking for .cihx files in: {examples_dir}")
 
 # Ask user to select a .cihx file
-selected_file = ask_open_file(
+selected_file = pick_file(
     key="cihx_demo",
     title="Select a .cihx file for metadata extraction",
     filetypes=[("CIHX files", "*.cihx"), ("All files", "*.*")],

@@ -16,7 +16,7 @@ import pymupdf
 import tifffile
 from tqdm import tqdm
 
-from tcm_utils.file_dialogs import ask_directory, ask_open_file, find_repo_root
+from tcm_utils.file_dialogs import pick_folder, pick_file, find_repo_root
 
 
 def beep(frequency_Hz: int = 1000, duration_ms: int = 200):
@@ -473,7 +473,7 @@ def ensure_path(
 
     is_missing = value is None or value == "" or value == 0
     if is_missing:
-        selected = ask_directory(
+        selected = pick_folder(
             key=key,
             title=title or f"Select {key}",
             default_dir=default_dir,
@@ -640,7 +640,7 @@ def ensure_processed_artifact(
             )
 
         if output_dir is None:
-            chosen = ask_directory(
+            chosen = pick_folder(
                 key=output_dir_key,
                 title=output_dir_title,
                 default_dir=default_dir,
@@ -698,7 +698,7 @@ def ensure_processed_artifact(
     if result is not None:
         return result
 
-    selection = ask_open_file(
+    selection = pick_file(
         key=prompt_key,
         title=prompt_title,
         filetypes=prompt_filetypes,
@@ -972,8 +972,8 @@ def load_metadata(filepath):
 
 if __name__ == "__main__":
     # Example usage of the functions in this module
-    directory = ask_directory(key="example_directory",
-                              title="Select a directory")
+    directory = pick_folder(key="example_directory",
+                            title="Select a directory")
     images = load_images(
         [directory / f for f in os.listdir(directory) if f.endswith('.tif')])
 

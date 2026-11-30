@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 from tqdm import tqdm
 
 from tcm_utils.camera_calibration import ensure_calibration
-from tcm_utils.file_dialogs import ask_directory, find_repo_root
+from tcm_utils.file_dialogs import pick_folder, find_repo_root
 from tcm_utils.io_utils import (
     auto_brightness,
     load_image,
@@ -1119,7 +1119,7 @@ def make_video(
     """
     # Ask for the TIFF folder only when the caller did not supply one.
     if frames_dir is None:
-        selected_dir = ask_directory(
+        selected_dir = pick_folder(
             key="video_maker_input",
             title="Select the directory containing the frames",
         )
@@ -1617,7 +1617,7 @@ def make_video(
     # Without an explicit destination, ask the user where the finished video
     # should go; cancelling leaves it in .temp.
     if final_path is None:
-        chosen_dir = ask_directory(
+        chosen_dir = pick_folder(
             key=None,
             title="Select the folder to save the video in",
             default_dir=frames_dir,

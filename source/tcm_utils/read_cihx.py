@@ -13,7 +13,7 @@ from tcm_utils.io_utils import (
     ensure_processed_artifact,
 )
 from tcm_utils.time_utils import timestamp_str, timestamp_from_file
-from tcm_utils.file_dialogs import find_repo_root, ask_open_file
+from tcm_utils.file_dialogs import find_repo_root, pick_file
 
 
 def recursive_search(d, target):
@@ -360,14 +360,14 @@ if __name__ == "__main__":
     print("Select a .cihx file to extract metadata...")
 
     try:
-        from tcm_utils.file_dialogs import ask_open_file
+        from tcm_utils.file_dialogs import pick_file
 
         # Get repo root and default directory
         repo_root = find_repo_root(Path(__file__))
         default_dir = repo_root / "docs" / "cihx_analysis"
 
         # Open file dialogue
-        selected_file = ask_open_file(
+        selected_file = pick_file(
             key="cihx_metadata_extraction",
             title="Select a .cihx file",
             filetypes=[("CIHX files", "*.cihx"), ("All files", "*.*")],

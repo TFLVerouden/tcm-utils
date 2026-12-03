@@ -885,17 +885,28 @@ def export_all_pdfs_to_pngs_in_directory(directory: Path, prefix: str = "plot"):
     if not directory.is_dir():
         raise ValueError(f"Provided path is not a directory: {directory}")
 
-    for pdf_path in directory.rglob("*.pdf"):
-        relative_path = pdf_path.relative_to(directory)
-        output_subdir = directory / relative_path.parent / f"{prefix}_pngs"
-        output_subdir.mkdir(parents=True, exist_ok=True)
+    # Collect the PDFs first, so the progress bar knows the total
+    pdf_paths = list(directory.rglob("*.pdf"))
 
-        try:
-            png_path = pdf_to_png(pdf_path)
-            shutil.move(str(png_path), str(output_subdir / png_path.name))
-            print(f"Converted {pdf_path} to {output_subdir / png_path.name}")
-        except Exception as e:
-            print(f"Failed to convert {pdf_path}: {e}")
+    with make_minimal_progress_bar(
+        total=len(pdf_paths),
+        label="Saving PDFs as PNGs",
+        unit_label="files",
+    ) as pbar:
+        for pdf_path in pdf_paths:
+            # Each folder with PDFs gets its own PNG subfolder
+            relative_path = pdf_path.relative_to(directory)
+            output_subdir = directory / relative_path.parent / f"{prefix}_pngs"
+            output_subdir.mkdir(parents=True, exist_ok=True)
+
+            # Convert next to the PDF, then move the PNG to the subfolder
+            try:
+                png_path = pdf_to_png(pdf_path)
+                shutil.move(str(png_path), str(output_subdir / png_path.name))
+            except Exception as e:
+                # Print above the bar, so failures stay readable
+                pbar.write(f"Failed to convert {pdf_path}: {e}")
+            pbar.update(1)
 
 
 def load_images(

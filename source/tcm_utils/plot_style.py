@@ -574,9 +574,8 @@ def plot_binned_area(
 
     if outline_linewidth is None:
         # Default to current line width (usually > spine width).
-        import matplotlib.pyplot as plt
-
-        outline_linewidth = float(plt.rcParams.get("lines.linewidth", 2.0))
+        # import matplotlib.pyplot as plt
+        outline_linewidth = 2.0
 
     # Optional underlay to simulate higher-opacity edges while keeping the fill
     # visually "transparent" over a grid.

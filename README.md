@@ -41,6 +41,35 @@ The subtitle is italic, except numbers, units directly after a number (listed in
 style. Pass `italic=False` for an upright subtitle, and `fontsize` or `color` to
 change its look.
 
+## Cut-off peaks in binned plots
+
+Two helpers in `tcm_utils.plot_style` keep a few high bins from setting the
+y-range of a binned plot (a histogram or size distribution), and mark the bins
+that are cut off:
+
+```python
+from tcm_utils.plot_style import annotate_cut_off_bins, max_without_peaks
+
+y_max = max_without_peaks(values, cutoff=45, single_bin_factor=3)
+ax.stairs(values, edges)
+ax.set_ylim(0, 1.05 * y_max)
+annotate_cut_off_bins(ax, values, edges, "C0")  # after the limits and legend
+```
+
+`max_without_peaks` returns the largest bin value of one or more curves, leaving
+out bins above `cutoff` and single-bin peaks (bins more than `single_bin_factor`
+times as high as both neighbours); pass `None` to skip either rule.
+`annotate_cut_off_bins` puts a small arrow in each bin above the axis limit,
+pointing out of the frame, and prints its value in bold beside the peak, against
+the frame: on the left of a single peak, on the outer sides of a double peak. If a
+curve in `obstacles` (default: the curve itself) or the legend is in the way, the
+value goes inside the bin instead, as large as fits (`linewidth` is the outline
+width to keep clear; `inside_color` can be one colour per bin, e.g. white on dark
+bars). With `horizontal=True` it works on a distribution turned a quarter (bins
+along the y-axis), with below and above instead of left and right. Linear and log
+bin axes both work. Call it once the axes have their final size, limits and
+legend.
+
 ## TIFF video export
 
 `tcm_utils.video_maker.make_video` converts individually numbered grayscale TIFF

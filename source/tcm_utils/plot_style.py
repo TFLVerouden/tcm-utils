@@ -714,3 +714,221 @@ def plot_binned_area(
     raise_axis_frame(ax)
 
     return None
+
+
+def max_without_peaks(
+    distributions,
+    *,
+    cutoff: float | None = None,
+    single_bin_factor: float | None = 3,
+) -> float:
+    """Return the largest bin value of binned distributions, leaving out peaks.
+
+    Use it as the top of a y-range that should not be set by a few high bins;
+    mark the bins that are cut off with ``annotate_cut_off_bins``. Left out are:
+
+    - bins above ``cutoff`` (None: no limit),
+    - single-bin peaks: bins more than ``single_bin_factor`` times as high as both
+      neighbours (None: none are left out).
+
+    Args:
+        distributions: One or more arrays of values per bin (NaN counts as zero).
+
+    Returns:
+        The largest remaining value, or 1.0 if nothing above zero remains.
+    """
+    if np.ndim(distributions[0]) == 0:
+        distributions = [distributions]
+    highest = 0.0
+    for values in distributions:
+        values = np.nan_to_num(np.asarray(values, dtype=float))
+        regular = np.ones(len(values), dtype=bool)
+        if single_bin_factor is not None:
+            neighbours = np.maximum(np.r_[0, values[:-1]], np.r_[values[1:], 0])
+            regular &= values <= single_bin_factor * neighbours
+        if cutoff is not None:
+            regular &= values <= cutoff
+        if regular.any():
+            highest = max(highest, float(values[regular].max()))
+    return highest if highest > 0 else 1.0
+
+
+def annotate_cut_off_bins(
+    ax,
+    values,
+    bin_edges,
+    color,
+    *,
+    obstacles=None,
+    linewidth: float = 0.0,
+    horizontal: bool = False,
+    inside_color=None,
+    side_fontsize: str | float = "small",
+) -> None:
+    """Mark the bins of a binned curve that stick out of the axes.
+
+    Each bin above the axis limit gets a small arrow in the bin, pointing to the
+    edge of the frame, and its value in bold. The value goes beside the peak,
+    against the edge of the frame, in ``side_fontsize`` and ``color``: a single
+    peak gets it on its low side (left, or below with ``horizontal``), the two bins
+    of a double peak each on their outer side. That needs room: no curve of
+    ``obstacles`` and no legend under the text. Without room, the value goes in the
+    bin under the arrow, as large as fits between the bin's outlines, in
+    ``inside_color``.
+
+    Works for linear and logarithmic bin axes. Call it once the axes have their
+    final size, limits and legend (the positions are measured in the figure).
+
+    Args:
+        values: Values per bin (length N).
+        bin_edges: Bin edges (length N + 1).
+        color: Colour of the arrows and of the values beside the peaks.
+        obstacles: Curves (values per bin, same bins) that the text beside a peak
+            must stay clear of; defaults to ``[values]``.
+        linewidth: Width of the bin outlines (points), kept clear of a value
+            printed in the bin.
+        horizontal: The bins run along the y-axis and the values along the x-axis
+            (a distribution turned a quarter, e.g. ``stairs(orientation="horizontal")``).
+        inside_color: Colour of a value in the bin: one colour, or one per bin
+            (e.g. white on dark bars). Defaults to ``color``.
+        side_fontsize: Font size of the values beside the peaks.
+
+    Example:
+        >>> y_max = max_without_peaks(values, cutoff=45)
+        >>> ax.stairs(values, edges); ax.set_ylim(0, 1.05 * y_max)
+        >>> annotate_cut_off_bins(ax, values, edges, "C0")
+    """
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextPath
+    from matplotlib.transforms import Bbox
+
+    # ------------------------------------------------------------------
+    # Positions in display units (pixels), and what is in the way
+    # ------------------------------------------------------------------
+    values = np.asarray(values, dtype=float)
+    bin_edges = np.asarray(bin_edges, dtype=float)
+    obstacles = [values] if obstacles is None else obstacles
+    top = ax.get_xlim()[1] if horizontal else ax.get_ylim()[1]
+    points_per_pixel = 72 / ax.figure.dpi
+    pad_points = 3
+    pad = pad_points / points_per_pixel
+    renderer = ax.figure.canvas.get_renderer()
+    frame = ax.get_window_extent(renderer)
+    legend = ax.get_legend()
+    legend_box = legend.get_window_extent(renderer) if legend is not None else None
+    bin_axis, value_axis = (1, 0) if horizontal else (0, 1)
+
+    def to_display(positions, axis):
+        """Display coordinate (along ``axis``) of data positions along that axis."""
+        points = np.ones((len(positions), 2))
+        points[:, axis] = positions
+        return ax.transData.transform(points)[:, axis]
+
+    def to_data(position, axis):
+        """Data position (along ``axis``) of a display coordinate along that axis."""
+        point = np.array(ax.transData.transform((1, 1)), dtype=float)
+        point[axis] = position
+        return ax.transData.inverted().transform(point)[axis]
+
+    edges_px = to_display(bin_edges, bin_axis)
+    obstacles_px = [to_display(np.nan_to_num(np.asarray(o, dtype=float)), value_axis)
+                    for o in obstacles]
+    side_font = FontProperties(size=side_fontsize, weight="bold")
+    inside_color = color if inside_color is None else inside_color
+
+    cut = set(np.flatnonzero(np.nan_to_num(values) > top).tolist())
+    for i in sorted(cut):
+        label = f"{values[i]:.0f}"
+        # Centre of the bin halfway between its edges on screen (the geometric
+        # centre on a log axis)
+        centre = to_data((edges_px[i] + edges_px[i + 1]) / 2, bin_axis)
+        in_bin_color = inside_color if isinstance(inside_color, str) else inside_color[i]
+
+        # Font size of a value in the bin: as large as fits between the outlines
+        bin_size = abs(edges_px[i + 1] - edges_px[i]) * points_per_pixel
+        extents = TextPath((0, 0), label, size=1,
+                           prop=FontProperties(weight="bold")).get_extents()
+        label_size = extents.height if horizontal else extents.width
+        fontsize = min(0.85 * (bin_size - linewidth) / label_size,
+                       FontProperties(size="x-small").get_size())
+        arrow_length = 1.6 * fontsize
+
+        # ------------------------------------------------------------------
+        # Beside the peak: on the low side of a single peak or of the low bin of
+        # a pair, on the high side of the high bin of a pair
+        # ------------------------------------------------------------------
+        side = None
+        if i + 1 not in cut:
+            side = "high" if i - 1 in cut else "low"
+        elif i - 1 not in cut:
+            side = "low"
+        room = False
+        if side is not None:
+            # The text box: along the bin axis next to the bin, along the value
+            # axis against the edge of the frame
+            text_extents = TextPath((0, 0), label, prop=side_font).get_extents()
+            along_bins = text_extents.height if horizontal else text_extents.width + 1
+            along_values = (text_extents.width + 1 if horizontal
+                            else side_font.get_size_in_points())
+            along_bins /= points_per_pixel
+            along_values /= points_per_pixel
+            bin_low, bin_high = sorted((edges_px[i], edges_px[i + 1]))
+            bins_span = ((bin_low - pad - along_bins, bin_low - pad) if side == "low"
+                         else (bin_high + pad, bin_high + pad + along_bins))
+            frame_end = frame.x1 if horizontal else frame.y1
+            values_span = (frame_end - pad - along_values, frame_end - pad)
+            box = (Bbox.from_extents(values_span[0], bins_span[0], values_span[1], bins_span[1])
+                   if horizontal else
+                   Bbox.from_extents(bins_span[0], values_span[0], bins_span[1], values_span[1]))
+
+            # Room: inside the frame, clear of the legend, and every curve in the
+            # bins under the text stays below it (with a margin for the line width)
+            frame_start, frame_stop = ((frame.y0, frame.y1) if horizontal
+                                       else (frame.x0, frame.x1))
+            room = frame_start <= bins_span[0] and bins_span[1] <= frame_stop
+            if room and legend_box is not None:
+                room = not box.overlaps(legend_box)
+            if room:
+                lows = np.minimum(edges_px[:-1], edges_px[1:])
+                highs = np.maximum(edges_px[:-1], edges_px[1:])
+                under = (lows < bins_span[1]) & (highs > bins_span[0])
+                margin = 2 / points_per_pixel
+                room = all(np.all(o[under] < values_span[0] - margin) for o in obstacles_px)
+
+        # ------------------------------------------------------------------
+        # Draw: the arrow in the bin, and the value beside it or in the bin
+        # ------------------------------------------------------------------
+        if horizontal:
+            bin_xy, bin_coords, arrow_offset = ((1, centre), ax.get_yaxis_transform(),
+                                                (-arrow_length, 0))
+        else:
+            bin_xy, bin_coords, arrow_offset = ((centre, 1), ax.get_xaxis_transform(),
+                                                (0, -arrow_length))
+        arrow = {"arrowstyle": "-|>", "color": in_bin_color,
+                 "linewidth": 0.6, "mutation_scale": fontsize, "shrinkA": 1, "shrinkB": 0}
+        if room:
+            ax.annotate("", xy=bin_xy, xycoords=bin_coords, xytext=arrow_offset,
+                        textcoords="offset points", arrowprops=arrow, zorder=6,
+                        annotation_clip=False)
+            edge = bin_edges[i] if side == "low" else bin_edges[i + 1]
+            if horizontal:
+                ax.annotate(label, xy=(1, edge), xycoords=ax.get_yaxis_transform(),
+                            xytext=(-pad_points, -pad_points if side == "low" else pad_points),
+                            textcoords="offset points", ha="right",
+                            va="top" if side == "low" else "bottom",
+                            fontproperties=side_font, color=color, zorder=6,
+                            annotation_clip=False)
+            else:
+                ax.annotate(label, xy=(edge, 1), xycoords=ax.get_xaxis_transform(),
+                            xytext=(-pad_points if side == "low" else pad_points, -pad_points),
+                            textcoords="offset points",
+                            ha="right" if side == "low" else "left", va="top",
+                            fontproperties=side_font, color=color, zorder=6,
+                            annotation_clip=False)
+        else:
+            ax.annotate(label, xy=bin_xy, xycoords=bin_coords, xytext=arrow_offset,
+                        textcoords="offset points",
+                        ha="right" if horizontal else "center",
+                        va="center_baseline" if horizontal else "top",
+                        fontsize=fontsize, fontweight="bold", color=in_bin_color,
+                        arrowprops=arrow, zorder=6, annotation_clip=False)

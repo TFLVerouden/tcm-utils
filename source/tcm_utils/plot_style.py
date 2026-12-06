@@ -200,6 +200,101 @@ def add_label(
     )
 
 
+# Units that stay upright in a subtitle when they follow a number
+SUBTITLE_UNITS = (
+    "%", "‰", "ppm", "ppb", "°C", "K", "s", "ms", "µs", "us", "ns", "min", "h",
+    "Hz", "kHz", "MHz", "m", "km", "cm", "mm", "µm", "um", "nm", "L", "mL", "µL",
+    "Pa", "kPa", "MPa", "bar", "mbar", "g", "kg", "mg", "N", "J", "W", "V", "mV",
+    "A", "mA", "°", "rad", "m/s", "L/min", "L/s", "mL/min",
+)
+
+
+def set_title_with_subtitle(
+    ax,
+    title: str,
+    subtitle: str,
+    *,
+    fontsize: str | float = "small",
+    italic: bool = True,
+    color: str | None = None,
+    **title_kwargs,
+) -> None:
+    """Set an axes title with a second line in a smaller font below it.
+
+    The subtitle is italic, except numbers, units that follow a number (see
+    ``SUBTITLE_UNITS``) and the operators < > = ± ×, which stay upright as in SI
+    style. For example, in "131 samples, T < 99.5 %" the words "samples" and "T"
+    are italic, and "131", "<", "99.5" and "%" are upright.
+
+    Args:
+        title: Main title, drawn with the normal title style.
+        subtitle: Second line, centred under the title.
+        fontsize: Font size of the subtitle.
+        italic: If False, the whole subtitle is upright.
+        color: Subtitle colour; defaults to the title colour.
+        title_kwargs: Passed on to ``ax.set_title``.
+    """
+
+    import re
+
+    import matplotlib.pyplot as plt
+    from matplotlib.font_manager import FontProperties, findfont, get_font
+    from matplotlib.offsetbox import AnnotationBbox, DrawingArea, HPacker, TextArea
+
+    # The empty second line of the title makes room for the subtitle, so the
+    # layout (tight_layout) reserves space for both lines
+    ax.set_title(f"{title}\n", **title_kwargs)
+
+    # Split the subtitle into upright and italic pieces. A piece is upright when
+    # it is a number, an operator, or a unit right after a number
+    units = "|".join(re.escape(unit) for unit in sorted(SUBTITLE_UNITS, key=len, reverse=True))
+    upright = re.compile(
+        rf"[-+−]?\d+(?:[.,]\d+)?(?:\s?(?:{units})(?![\w/]))?|[<>=±×]")
+    pieces: list[tuple[str, bool]] = []
+    position = 0
+    for match in upright.finditer(subtitle) if italic else ():
+        if match.start() > position:
+            pieces.append((subtitle[position:match.start()], True))
+        pieces.append((match.group(), False))
+        position = match.end()
+    if position < len(subtitle):
+        pieces.append((subtitle[position:], italic))
+
+    # Place the pieces next to each other, centred just above the axes, at the
+    # height of the (empty) second title line
+    if color is None:
+        color = plt.rcParams.get("axes.titlecolor", "auto")
+        if color == "auto":
+            color = plt.rcParams.get("text.color", "black")
+    # Matplotlib does not measure spaces at the ends of a text, so spaces become
+    # empty boxes as wide as a space in the subtitle font. The pieces are packed by
+    # their ink, without the small side bearings of the letters, so 0.1 em is added
+    # to make the gap look like a normal space
+    def space_width(is_italic: bool) -> float:
+        props = FontProperties(size=fontsize, style="italic" if is_italic else "normal")
+        font = get_font(findfont(props))
+        font.set_size(props.get_size_in_points(), 72)
+        advance = font.load_char(ord(" ")).linearHoriAdvance / 65536
+        return advance + 0.1 * props.get_size_in_points()
+
+    boxes = []
+    for text, is_italic in pieces:
+        for part in re.split(r"(\s+)", text):
+            if not part:
+                continue
+            if part.isspace():
+                boxes.append(DrawingArea(len(part) * space_width(is_italic), 0))
+            else:
+                boxes.append(TextArea(part, textprops={
+                    "fontsize": fontsize, "color": color,
+                    "style": "italic" if is_italic else "normal"}))
+    packed = HPacker(children=boxes, align="baseline", pad=0, sep=0)
+    ax.add_artist(AnnotationBbox(
+        packed, (0.5, 1), xycoords="axes fraction",
+        xybox=(0, plt.rcParams["axes.titlepad"]), boxcoords="offset points",
+        box_alignment=(0.5, 0), frameon=False, pad=0, annotation_clip=False))
+
+
 def set_log_axes(ax, *, x: bool = False, y: bool = False) -> None:
     """Convenience to enable log scaling on axes."""
 

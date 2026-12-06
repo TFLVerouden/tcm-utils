@@ -25,6 +25,22 @@ the categorical palette. See cmcrameri's [Extra instructions](https://pypi.org/p
 for available map names and their categorical variants. Choosing a valid map
 without an `S` variant raises `ValueError`.
 
+## Title with a subtitle
+
+`tcm_utils.plot_style.set_title_with_subtitle` sets an axes title with a second,
+smaller line below it, for example to state which data a plot shows:
+
+```python
+from tcm_utils.plot_style import set_title_with_subtitle
+
+set_title_with_subtitle(ax, "Average distribution (run 2)", "131 samples, T < 99.5 %")
+```
+
+The subtitle is italic, except numbers, units directly after a number (listed in
+`SUBTITLE_UNITS`) and the operators `< > = ± ×`, which stay upright as in SI
+style. Pass `italic=False` for an upright subtitle, and `fontsize` or `color` to
+change its look.
+
 ## TIFF video export
 
 `tcm_utils.video_maker.make_video` converts individually numbered grayscale TIFF

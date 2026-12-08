@@ -10,6 +10,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Iterable, Callable, Sequence, Literal, overload
 
+try:
+    import winsound
+except ImportError:
+    winsound = None
+
 import cv2 as cv
 import numpy as np
 import pymupdf
@@ -29,10 +34,9 @@ def beep(frequency_Hz: int = 1000, duration_ms: int = 200):
     duration_ms : int
         Duration of the beep in milliseconds (default: 200).
     """
-    try:
-        import winsound
+    if winsound is not None:
         winsound.Beep(frequency_Hz, duration_ms)
-    except ImportError:
+    else:
         # For non-Windows systems, use the 'beep' command if available
         # os.system(f'beep -f {frequency_Hz} -l {duration_ms}')
         print("\a", end="", flush=True)

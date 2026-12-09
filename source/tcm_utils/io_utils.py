@@ -137,9 +137,39 @@ def wait_with_progress(
             pbar.update(total_s - pbar.n)
 
 
+def prompt_beep() -> None:
+    """Play a short rising two-tone beep to call the user to a prompt.
+
+    Kept different from ``countdown_beep`` (three low tones, then one high
+    tone, 1 s apart) so the two cannot be confused.
+    """
+    beep(800, 120)
+    time.sleep(0.08)
+    beep(1200, 120)
+
+
+def wait_for_enter(prompt: str) -> str:
+    """Beep, show ``prompt`` and wait until the user presses ENTER.
+
+    The prompt is printed on its own line after an empty line, with a ``>> ``
+    cursor below it so it stands out from other output. Whatever is typed
+    does not stop the program (only Ctrl+C does); it is returned stripped,
+    for callers that accept an optional typed value.
+    """
+    prompt_beep()
+    print()
+    print(prompt.rstrip())
+    return input(">> ").strip()
+
+
 def prompt_yes_no(prompt: str, default: bool = True) -> bool:
-    """Prompt the user for a yes/no response."""
-    answer = input(f"{prompt} ").strip().lower()
+    """Prompt the user for a yes/no response.
+
+    Shown in the same style as ``wait_for_enter``: a beep, an empty line, the
+    prompt on its own line and a ``>> `` cursor below it. An empty answer
+    returns ``default``; only "y" or "yes" count as yes.
+    """
+    answer = wait_for_enter(prompt).lower()
     if answer == "":
         return default
     return answer in {"y", "yes"}

@@ -271,6 +271,10 @@ def prompt_input(
 ) -> str | float | int | None:
     """Prompt the user for input with basic type and range validation.
 
+    Shown in the same style as ``wait_for_enter``: a beep, an empty line, the
+    prompt on its own line and a ``>> `` cursor below it. After invalid input
+    the error is printed and the ``>> `` cursor is shown again (no new beep).
+
     Parameters
     ----------
     prompt : str
@@ -298,8 +302,13 @@ def prompt_input(
     if expected not in {"string", "float", "int"}:
         raise ValueError("value_type must be 'string', 'float', or 'int'")
 
+    # Call the user and show the prompt once, above the input cursor
+    prompt_beep()
+    print()
+    print(prompt.rstrip())
+
     while True:
-        raw = input(prompt).strip()
+        raw = input(">> ").strip()
 
         if raw == "":
             if allow_empty:

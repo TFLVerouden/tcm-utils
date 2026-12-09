@@ -917,19 +917,34 @@ def pdf_to_png(
     return png_path
 
 
-def export_all_pdfs_to_pngs_in_directory(directory: Path, prefix: str = "plot"):
+def export_all_pdfs_to_pngs_in_directory(
+    directory: Path, prefix: str = "plot", only_new: bool = True
+):
     """Search for all PDF files in the specified directory and its subfolder,
     convert them to PNG format, and save them in the original location,
     but in a subfolder named '{prefix}_pngs'. So each subdirectory that
     contained PDF files, will have its own '{prefix}_pngs' subfolder with the
     converted PNG files.
+
+    With ``only_new`` (the default), a PDF is skipped when its PNG already
+    exists and is at least as new as the PDF; set it to False to export all.
     """
 
     if not directory.is_dir():
         raise ValueError(f"Provided path is not a directory: {directory}")
 
-    # Collect the PDFs first, so the progress bar knows the total
-    pdf_paths = list(directory.rglob("*.pdf"))
+    # Collect the PDFs first, so the progress bar knows the total. A PDF that
+    # was saved again after its PNG (for example by processing again) counts
+    # as new
+    pdf_paths = []
+    for pdf_path in directory.rglob("*.pdf"):
+        png_path = pdf_path.parent / f"{prefix}_pngs" / f"{pdf_path.stem}.png"
+        if (not only_new or not png_path.exists()
+                or png_path.stat().st_mtime < pdf_path.stat().st_mtime):
+            pdf_paths.append(pdf_path)
+    if not pdf_paths:
+        print(f"All PDFs in {directory} already have an up-to-date PNG.")
+        return
 
     with make_minimal_progress_bar(
         total=len(pdf_paths),

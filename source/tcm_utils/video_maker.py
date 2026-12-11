@@ -1030,8 +1030,10 @@ def make_video(
             scale; in that mode ``output_frame_rate`` is required.
         time_offset_s: Optional time offset in seconds added to the timestamp
             of every frame. Not available when ``recording_frame_rate=0``.
-        time_stretch_s_per_s: Playback seconds per second of recorded time. The
-            default 0.002 makes 20,000-fps footage play at 40 fps while
+        time_stretch_s_per_s: Recorded seconds shown per second of playback;
+            the output frame rate is the recording rate times this value, so
+            values below 1 give slow motion. The default 0.002 makes
+            20,000-fps footage play at 40 fps (500 times slower) while
             retaining every selected frame. ``None`` means real-time playback.
         output_frame_rate: Explicit playback rate, overriding the rate derived
             from the recording rate and time stretch.

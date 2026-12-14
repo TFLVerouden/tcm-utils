@@ -449,6 +449,68 @@ def set_ticks_every(ax, *, axis: Literal["x", "y"] = "x", step: float = 1.0) -> 
         ax.yaxis.set_major_locator(locator)
 
 
+def add_zoom_inset(
+    ax,
+    xlim: tuple[float, float],
+    ylim: tuple[float, float],
+    *,
+    bounds: tuple[float, float, float, float] = (0.08, 0.3, 0.4, 0.4),
+    edgecolor: str = "#444444",
+    nbins: int = 4,
+):
+    """Add an inset that zooms in on part of a line plot, and return it.
+
+    The inset shows the lines already drawn on ax (also axhline and axvline
+    lines) within xlim and ylim, and the zoomed area is marked on ax with
+    lines to the inset, as in the SprayTec obscuration plot. Draw everything
+    on ax first; add the inset's own extras (labels, markers) afterwards.
+
+    Args:
+        ax: Axes with the lines to zoom in on.
+        xlim, ylim: Data range shown in the inset.
+        bounds: Inset position and size as (x0, y0, width, height) in
+            fractions of ax; the default is left of the middle, low down.
+        edgecolor: Colour of the inset frame and the zoom lines.
+        nbins: Rough number of ticks per inset axis.
+    """
+
+    from matplotlib.ticker import MaxNLocator
+
+    inset = ax.inset_axes(list(bounds))
+
+    # Copy every line with its style. axhline and axvline lines span the axes
+    # in axes coordinates along one direction, so they are redrawn as such
+    for line in ax.get_lines():
+        style = {
+            "color": line.get_color(),
+            "linestyle": line.get_linestyle(),
+            "linewidth": line.get_linewidth(),
+            "marker": line.get_marker(),
+            "markersize": line.get_markersize(),
+            "alpha": line.get_alpha(),
+            "zorder": line.get_zorder(),
+        }
+        transform = line.get_transform()
+        if transform == ax.get_yaxis_transform():
+            inset.axhline(line.get_ydata()[0], **style)
+        elif transform == ax.get_xaxis_transform():
+            inset.axvline(line.get_xdata()[0], **style)
+        else:
+            inset.plot(line.get_xdata(), line.get_ydata(), **style)
+
+    # Zoomed range, small tick labels, the same grid as the main plot
+    inset.set_xlim(*xlim)
+    inset.set_ylim(*ylim)
+    inset.xaxis.set_major_locator(MaxNLocator(nbins=nbins))
+    inset.yaxis.set_major_locator(MaxNLocator(nbins=nbins))
+    inset.tick_params(labelsize="small")
+    set_grid(inset)
+
+    # Mark the zoomed area on the main plot
+    ax.indicate_inset_zoom(inset, edgecolor=edgecolor)
+    return inset
+
+
 def add_broken_xaxis_marks(
     fig: Any,
     ax_left: Any,

@@ -192,10 +192,10 @@ def prompt_beep() -> None:
     if winsound is None:
         beep(800, 120)
         time.sleep(0.08)
-        beep(1200, 120)
+        beep(1000, 120)
         return
 
-    _play_tones([(800, 0.12), (0, 0.08), (1200, 0.12)])
+    _play_tones([(800, 0.12), (0, 0.08), (1000, 0.12)])
 
 
 def wait_for_enter(prompt: str) -> str:
@@ -1090,12 +1090,14 @@ def load_metadata(filepath):
 
 
 if __name__ == "__main__":
-    # Example usage of the functions in this module
-    directory = pick_folder(key="example_directory",
-                            title="Select a directory")
-    images = load_images(
-        [directory / f for f in os.listdir(directory) if f.endswith('.tif')])
+    # # Example usage of the functions in this module
+    # directory = pick_folder(key="example_directory",
+    #                         title="Select a directory")
+    # images = load_images(
+    #     [directory / f for f in os.listdir(directory) if f.endswith('.tif')])
 
-    print(f"Intensity range of loaded images: {images.min()} - {images.max()}")
-    print(
-        f"Average max intensity +- std across images: {images.max(axis=(1, 2)).mean()} +- {images.max(axis=(1, 2)).std()}")
+    # print(f"Intensity range of loaded images: {images.min()} - {images.max()}")
+    # print(
+    #     f"Average max intensity +- std across images: {images.max(axis=(1, 2)).mean()} +- {images.max(axis=(1, 2)).std()}")
+    prompt_beep()
+    # countdown_beep()

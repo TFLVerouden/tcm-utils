@@ -44,6 +44,33 @@ def beep(frequency_Hz: int = 1000, duration_ms: int = 200):
         print("\a", end="", flush=True)
 
 
+def _play_tones(tones: Sequence[tuple[float, float]]) -> None:
+    """Play ``(frequency_Hz, duration_s)`` tones back to back as one sound.
+
+    Windows only (uses ``winsound``). A frequency of 0 is silence. Each tone
+    fades in and out over 5 ms so it starts and stops without a click. Blocks
+    until the sound has finished.
+    """
+    # 1. Build the tones as 16-bit samples
+    rate_Hz = 44100
+    parts = []
+    for frequency_Hz, duration_s in tones:
+        t_s = np.arange(int(round(rate_Hz * duration_s))) / rate_Hz
+        tone = np.sin(2 * np.pi * frequency_Hz * t_s)
+        fade = np.minimum(1.0, np.minimum(t_s, duration_s - t_s) / 0.005)
+        parts.append(tone * fade)
+    samples = (np.concatenate(parts) * 0.5 * 32767).astype("<i2")
+
+    # 2. Write them as a WAV file in memory and play it
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate_Hz)
+        wav.writeframes(samples.tobytes())
+    winsound.PlaySound(buffer.getvalue(), winsound.SND_MEMORY)
+
+
 def countdown_beep(
     frequency_Hz: int = 1000,
     duration_ms: int = 400,
@@ -51,12 +78,25 @@ def countdown_beep(
     """Play a fixed ``3 2 1 BEEP`` countdown with precise 1 s cadence.
 
     Start times are scheduled exactly 1.0 second apart (1 -> 2 -> 3 -> BEEP).
+    On Windows the countdown is played as one sound, so the spacing does not
+    depend on the start-up delay of each beep. Returns when the final BEEP ends.
     """
 
     frequency_Hz = max(37, int(frequency_Hz))
     duration_ms = max(1, int(duration_ms))
     countdown_frequency_Hz = max(37, frequency_Hz // 2)
     countdown_duration_ms = max(1, duration_ms // 2)
+
+    countdown_tone = (countdown_frequency_Hz, countdown_duration_ms / 1000)
+    final_tone = (frequency_Hz, duration_ms / 1000)
+
+    # On Windows the whole countdown is one sound, so every tone starts exactly
+    # 1 s after the previous one (separate winsound.Beep calls each add a
+    # start-up delay). Silence fills each second after the tone.
+    if winsound is not None:
+        silence = (0, 1.0 - countdown_tone[1])
+        _play_tones([countdown_tone, silence] * 3 + [final_tone])
+        return
 
     start_time = time.perf_counter()
     for idx, (freq, dur) in enumerate(
@@ -155,25 +195,7 @@ def prompt_beep() -> None:
         beep(1200, 120)
         return
 
-    # 1. The two tones with a short silence in between, as 16-bit samples. Each
-    #    tone fades in and out over 5 ms, so it starts and stops without a click
-    rate_Hz = 44100
-    parts = []
-    for frequency_Hz, duration_s in ((800, 0.12), (0, 0.08), (1200, 0.12)):
-        t_s = np.arange(int(rate_Hz * duration_s)) / rate_Hz
-        tone = np.sin(2 * np.pi * frequency_Hz * t_s)
-        fade = np.minimum(1.0, np.minimum(t_s, duration_s - t_s) / 0.005)
-        parts.append(tone * fade)
-    samples = (np.concatenate(parts) * 0.5 * 32767).astype("<i2")
-
-    # 2. Write them as a WAV file in memory and play it (blocks until done)
-    buffer = io.BytesIO()
-    with wave.open(buffer, "wb") as wav:
-        wav.setnchannels(1)
-        wav.setsampwidth(2)
-        wav.setframerate(rate_Hz)
-        wav.writeframes(samples.tobytes())
-    winsound.PlaySound(buffer.getvalue(), winsound.SND_MEMORY)
+    _play_tones([(800, 0.12), (0, 0.08), (1200, 0.12)])
 
 
 def wait_for_enter(prompt: str) -> str:

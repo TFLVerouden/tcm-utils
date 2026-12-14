@@ -52,7 +52,7 @@ xtick.minor.size: 3.5
 ytick.minor.size: 3.5
 
 # --- Lines (data) ---
-lines.linewidth: 4.0
+lines.linewidth: 2.0
 lines.solid_capstyle: round
 
 # --- Grid (off by default; enable per-axis with ax.grid(..., axis='y')) ---

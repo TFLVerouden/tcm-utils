@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import io
 import json
 import math
 import os
 import shutil
 import tempfile
 import time
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Iterable, Callable, Sequence, Literal, overload
@@ -142,10 +144,36 @@ def prompt_beep() -> None:
 
     Kept different from ``countdown_beep`` (three low tones, then one high
     tone, 1 s apart) so the two cannot be confused.
+
+    On Windows both tones are put into one sound and played at once: separate
+    ``winsound.Beep`` calls each have a start-up delay, which left about a
+    second between the tones. Elsewhere it is the terminal bell, as ``beep``.
     """
-    beep(800, 120)
-    time.sleep(0.08)
-    beep(1200, 120)
+    if winsound is None:
+        beep(800, 120)
+        time.sleep(0.08)
+        beep(1200, 120)
+        return
+
+    # 1. The two tones with a short silence in between, as 16-bit samples. Each
+    #    tone fades in and out over 5 ms, so it starts and stops without a click
+    rate_Hz = 44100
+    parts = []
+    for frequency_Hz, duration_s in ((800, 0.12), (0, 0.08), (1200, 0.12)):
+        t_s = np.arange(int(rate_Hz * duration_s)) / rate_Hz
+        tone = np.sin(2 * np.pi * frequency_Hz * t_s)
+        fade = np.minimum(1.0, np.minimum(t_s, duration_s - t_s) / 0.005)
+        parts.append(tone * fade)
+    samples = (np.concatenate(parts) * 0.5 * 32767).astype("<i2")
+
+    # 2. Write them as a WAV file in memory and play it (blocks until done)
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate_Hz)
+        wav.writeframes(samples.tobytes())
+    winsound.PlaySound(buffer.getvalue(), winsound.SND_MEMORY)
 
 
 def wait_for_enter(prompt: str) -> str:

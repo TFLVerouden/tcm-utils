@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt
 from tcm_utils.scientific_cmaps import get_color
 from tcm_utils.video_maker import FrameProcessor
 from tcm_utils.plot_style import use_tcm_poster_style, append_unit_to_last_ticklabel, set_grid
-from tcm_utils.io_utils import pdf_to_png
+from tcm_utils.io_utils import open_with_retry, pdf_to_png
 
 Roi = tuple[int, int, int, int]
 
@@ -397,7 +397,7 @@ class EllipseSizer(FrameProcessor):
             f"{video_path.stem}_ellipse_data.csv"
         )
         self.csv_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.csv_path.open("w", newline="", encoding="utf-8") as csv_file:
+        with open_with_retry(self.csv_path, "w", newline="", encoding="utf-8") as csv_file:
             writer = csv.DictWriter(csv_file, fieldnames=self.csv_columns)
             writer.writeheader()
             writer.writerows(asdict(item) for item in self.measurements)
@@ -417,7 +417,7 @@ def process_ellipse_data(
         )
     output_path = Path(output_path)
 
-    with csv_path.open(newline="", encoding="utf-8") as csv_file:
+    with open_with_retry(csv_path, newline="", encoding="utf-8") as csv_file:
         rows = list(csv.DictReader(csv_file))
 
     time_labels = [row["time_ms"].strip() for row in rows]

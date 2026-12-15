@@ -70,6 +70,22 @@ along the y-axis), with below and above instead of left and right. Linear and lo
 bin axes both work. Call it once the axes have their final size, limits and
 legend.
 
+## Files that are open in Excel
+
+Excel locks a CSV file while it is open, so a script that opens it stops with a
+`PermissionError`. `tcm_utils.io_utils.open_with_retry` works like `Path.open`, but
+asks to close the file and tries again after ENTER:
+
+```python
+from tcm_utils.io_utils import open_with_retry
+
+with open_with_retry(csv_path, "a", newline="", encoding="utf-8") as file:
+    csv.writer(file).writerow(row)
+```
+
+It waits for the user, so do not use it where the program cannot stop, for example
+while a pump is running.
+
 ## TIFF video export
 
 `tcm_utils.video_maker.make_video` converts individually numbered grayscale TIFF

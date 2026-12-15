@@ -10,7 +10,7 @@ import time
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Iterable, Callable, Sequence, Literal, overload
+from typing import IO, Any, Iterable, Callable, Sequence, Literal, overload
 
 try:
     import winsound
@@ -210,6 +210,24 @@ def wait_for_enter(prompt: str) -> str:
     print()
     print(prompt.rstrip())
     return input(">> ").strip()
+
+
+def open_with_retry(path: str | Path, mode: str = "r", **kwargs: Any) -> IO[Any]:
+    """Open a file like ``Path.open``, but when access is denied, ask the user to
+    close the file and try again instead of crashing.
+
+    Meant for CSV files, which Excel locks while they are open. ``kwargs`` go to
+    ``Path.open`` (``newline``, ``encoding``, ...). This waits for the user, so do
+    not use it where the program cannot stop, e.g. while a pump is running.
+    """
+    while True:
+        try:
+            return Path(path).open(mode, **kwargs)
+        except PermissionError as exc:
+            wait_for_enter(
+                f"Could not open {path} ({exc.strerror}); it is probably open in "
+                "Excel or another program. Close it there and press ENTER to try "
+                "again or press Ctrl+C to cancel...")
 
 
 def prompt_yes_no(prompt: str, default: bool = True) -> bool:
@@ -431,10 +449,12 @@ def load_two_column_numeric(path: Path, delimiter: str = ",") -> tuple[np.ndarra
 
     Returns (y0, y1) where y0 is column 0 and y1 is column 1.
     """
+    with open_with_retry(path) as file:
+        lines = file.readlines()
     try:
-        data = np.loadtxt(path, delimiter=delimiter)
+        data = np.loadtxt(lines, delimiter=delimiter)
     except Exception:
-        data = np.loadtxt(path, delimiter=delimiter, skiprows=1)
+        data = np.loadtxt(lines, delimiter=delimiter, skiprows=1)
     return data[:, 0], data[:, 1]
 
 
